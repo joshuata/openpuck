@@ -62,6 +62,25 @@ extern std::vector<Relay> relays;
 // The flash pages outside InternalFS holding a second copy of most files.
 extern Bytes backups;
 
+// Flash from where firmware updates start staging, through the page that arms
+// them. The updater touching any other address fails the test.
+extern Bytes stagingFlash;
+// Where the running firmware ends in flash.
+extern uint32_t firmwareEnd;
+// Page erases and word writes the updater may still do before PowerCut is
+// thrown instead.
+extern unsigned stagingSteps;
+struct PowerCut {};
+
+// Thrown where the board would overwrite or erase its firmware and reset.
+struct Install {
+	uint32_t staged, size;
+};
+struct Wipe {};
+
+// How often the firmware reported that its main loop is not stuck.
+extern unsigned loopBeats;
+
 // Set to have NVIC_SystemReset() throw Reset instead of failing the test.
 struct Reset {};
 extern bool expectReset;

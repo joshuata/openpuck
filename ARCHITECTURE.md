@@ -70,6 +70,7 @@ just points at the `OpenPuck` directory). Modules are layered low → high:
 | `identity.{h,cpp}` | Unique device serial from FICR DEVICEID; the puck `0x83` attribute blob. |
 | `bonds.{h,cpp}` | The four bond slots (`g_slot`), bond persistence (`bonds.bin`), and the live link state (`g_connSlot`, `g_connReplyMs`). |
 | `../libraries/FlashStore` | Saves small files so that a failed write keeps the old one; a checksummed second copy in raw flash. Shared with `ReversePuckFirmware/`. |
+| `../libraries/FwUpdate` | Firmware update over WebUSB: stages an image in spare flash, checks it, and installs it from RAM at the next boot. Shared with `ReversePuckFirmware/`; each sketch defines `fwupBeat()`. |
 | `radio.{h,cpp}` | Bare-metal nRF52 `RADIO` register layer: PHY/CRC/whitening/address config (all live-tunable), `rfConfig()`/`rfSetAddr()`, the `rfrx`/`rftx` DMA buffers. |
 | `triton.{h,cpp}` | The controller's native input: report `0x45` button masks (`TB_*`) + decoders, and the shared decoded-input struct **`g_in`**. |
 | `gamepad_util.{h,cpp}` | Cross-mode helpers for building host reports: stick rescaling, Steam-trackpad → touch mapping, PlayStation-layout button packers. |

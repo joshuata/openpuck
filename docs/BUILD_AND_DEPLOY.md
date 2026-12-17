@@ -288,7 +288,7 @@ the puck reconnects. Under the hood the panel extracts the app image from the `.
 normal WebUSB connection into spare flash high in the app region (~15 s; the running firmware keeps working);
 the firmware CRC32-verifies what landed and commits a one-page "apply on reboot" record; a final automatic
 reboot copies staged→app from RAM (~5 s dark) and comes back up on the new firmware. See
-`OpenPuck/fw_update.h` for the design.
+`libraries/FwUpdate/src/fw_update.h` for the design.
 
 > **Release downloads / the `firmware` branch:** GitHub's release-asset CDN sends no CORS headers, so the
 > browser cannot fetch release assets directly. The release workflow therefore mirrors every OpenPuck `.uf2`

@@ -21,6 +21,8 @@
 // bootloader SETTINGS page is rewritten to the same "valid app, no CRC" state drag-and-drop flashing leaves,
 // because a stale CRC recorded by a previous adafruit-nrfutil flash would otherwise fail the new image at
 // the bootloader's boot check).
+//
+// An Arduino library so that OpenPuck/ and ReversePuckFirmware/ share it.
 #pragma once
 #include <stdbool.h>
 #include <stdint.h>
@@ -28,28 +30,50 @@
 // ACK status codes, echoed to the panel in the 0xAB frame ([0xAB][5][status][nextOff u32 LE]).
 enum {
 	FWUP_OK = 0,
-	FWUP_ERR_STATE =
-		1, // command out of sequence (no BEGIN, or END before all bytes)
-	FWUP_ERR_BOUNDS =
-		2, // image too big / would collide with the running app or config region
-	FWUP_ERR_OFFSET =
-		3, // chunk offset mismatch (ack carries the expected offset -- resync and resend)
-	FWUP_ERR_CRC = 4, // staged bytes don't match the announced CRC32
-	FWUP_ERR_VECTOR =
-		5, // staged image doesn't start with a plausible Cortex-M vector table
+
+	// command out of sequence (no BEGIN, or END before all bytes)
+	FWUP_ERR_STATE = 1,
+
+	// image too big / would collide with the running app or config region
+	FWUP_ERR_BOUNDS = 2,
+
+	// chunk offset mismatch (ack carries the expected offset -- resync and resend)
+	FWUP_ERR_OFFSET = 3,
+
+	// staged bytes don't match the announced CRC32
+	FWUP_ERR_CRC = 4,
+
+	// staged image doesn't start with a plausible Cortex-M vector table
+	FWUP_ERR_VECTOR = 5,
 };
 
-uint8_t fwupBegin(
-	uint32_t size,
-	uint32_t crc32); // 0x20: announce image; disarms any previous staged update
-uint8_t fwupChunk(uint32_t off, const uint8_t *d,
-		  uint8_t len); // 0x21: sequential data (len%4==0, <=128)
-uint8_t
-fwupEnd(void); // 0x22: verify staged CRC32 + vectors, commit the meta page (ARMS the update)
-void fwupAbort(
-	void); // 0x24: disarm + drop any transfer state (staged bytes become inert garbage)
-uint32_t fwupNextOff(
-	void); // next expected chunk offset (returned in every ack for panel resync)
+// nRF52840 flash map (Adafruit UF2 bootloader layout): MBR 0x0-0x1000, SoftDevice to 0x26000, app region
+// 0x26000-0xED000, internal LittleFS 0xED000-0xF4000, bootloader 0xF4000+, its settings page at 0xFF000.
+//
+// The application may occupy [FWUP_APP_BASE, FWUP_APP_BASE + FWUP_MAX_IMG). Staging uses FWUP_STAGE_BASE and
+// up, however large the image. The web panel enforces the same cap.
+#define FWUP_APP_BASE 0x26000UL
+#define FWUP_MAX_IMG 0x60000UL
+#define FWUP_STAGE_BASE 0x8C000UL
+
+// Each sketch must define this, to report that loop() is not stuck. Called every 16 KiB while checking an
+// image, including by fwupApplyIfArmed(), before setup() has initialized anything.
+void fwupBeat(void);
+
+// 0x20: announce image; disarms any previous staged update
+uint8_t fwupBegin(uint32_t size, uint32_t crc32);
+
+// 0x21: sequential data (len%4==0, <=128)
+uint8_t fwupChunk(uint32_t off, const uint8_t *d, uint8_t len);
+
+// 0x22: verify staged CRC32 + vectors, commit the meta page (ARMS the update)
+uint8_t fwupEnd(void);
+
+// 0x24: disarm + drop any transfer state (staged bytes become inert garbage)
+void fwupAbort(void);
+
+// next expected chunk offset (returned in every ack for panel resync)
+uint32_t fwupNextOff(void);
 
 // Apply a committed staged update. Call FIRST in setup(): if a valid meta page is present this never returns
 // (copies staged->app from RAM and resets). Invalid/stale meta is erased and ignored.

@@ -41,7 +41,7 @@ using namespace Adafruit_LittleFS_Namespace;
 #include "usb_mount.h"
 #include "identity.h"
 #include "fault_diag.h"
-#include "fw_update.h"
+#include <fw_update.h>
 #include "usb_tx.h"
 #include <stdio.h>
 

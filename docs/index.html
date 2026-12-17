@@ -2345,7 +2345,7 @@ function uf2ToImage(buf){
   for(const b of blocks) img.set(new Uint8Array(buf,b.off+32,b.len), b.addr-lo);
   return img;
 }
-// CRC32 (IEEE, reflected, init/xorout 0xFFFFFFFF) — must match crc32Step/crc32Flash in fw_update.cpp
+// CRC32 (IEEE, reflected, init/xorout 0xFFFFFFFF) — must match crc32Flash in fw_update.cpp
 function crc32(u8){
   let c=0xFFFFFFFF;
   for(let i=0;i<u8.length;i++){
