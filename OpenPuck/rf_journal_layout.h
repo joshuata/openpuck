@@ -5,6 +5,8 @@
 // regions lets learned RF history survive ordinary firmware updates. A full
 // board wipe still erases this application-flash window intentionally.
 #pragma once
+#include <flash_store.h>
+#include <fw_update.h>
 #include <stdint.h>
 
 #define RF_CHANNEL_JOURNAL_PAGE_BYTES 4096u
@@ -20,3 +22,8 @@
 static_assert((RF_CHANNEL_JOURNAL_BASE &
 	       (RF_CHANNEL_JOURNAL_PAGE_BYTES - 1u)) == 0u,
 	      "RF journal base must be page aligned");
+static_assert(RF_CHANNEL_JOURNAL_BASE == FWUP_APP_BASE + FWUP_MAX_IMG,
+	      "RF journal does not start where the largest application ends");
+static_assert(RF_CHANNEL_JOURNAL_END <= STORE_BACKUP_BASE &&
+		      RF_CHANNEL_JOURNAL_END <= FWUP_STAGE_BASE,
+	      "RF journal overlaps the file backups or staged firmware");

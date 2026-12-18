@@ -9,8 +9,9 @@
 #include <stddef.h>
 #include <stdint.h>
 
-// The backup pages: above the RF journal, below the lowest address a staged
-// firmware update can reach (both checked in fw_update.cpp). They fill that gap.
+// The backup pages: above the RF journal (checked in rf_journal_layout.h),
+// below the lowest address a staged firmware update can reach (checked in
+// fw_update.cpp). They fill that gap.
 #define STORE_BACKUP_BASE 0x88000UL
 #define STORE_BACKUP_END 0x8C000UL
 enum StoreBackup : uint32_t {

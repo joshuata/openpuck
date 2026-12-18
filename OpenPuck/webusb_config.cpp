@@ -10,10 +10,10 @@
 #include "lizard_map.h"
 #include "build_info.h"
 #include "fault_diag.h"
-#include "fw_update.h"
 #include "usb_tx.h"
 #include "usb_mount.h" // modeSwitchReboot()
 #include "xinput_auth.h"
+#include <fw_update.h>
 #include <Arduino.h>
 #include <string.h>
 
@@ -62,6 +62,11 @@ static void fwupAckPost(uint8_t status)
 	g_fwupAckStatus = status;
 	g_fwupAckOff = fwupNextOff();
 	g_fwupAckPend = true;
+}
+
+void fwupBeat(void)
+{
+	faultDiagBeat();
 }
 
 static bool boardCommand(uint8_t op)

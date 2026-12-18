@@ -2,7 +2,7 @@
 #include "ctrl_bonds.h"
 #include "ctrl_link.h" // g_linkSlot, ctrlLinkUp()
 #include "deck_input.h" // deckForwarding()
-#include "fw_update.h"
+#include <fw_update.h>
 #include <Arduino.h>
 #include <string.h>
 
@@ -32,6 +32,12 @@ static void fwupAckPost(uint8_t status)
 	g_fwupAckStatus = status;
 	g_fwupAckOff = fwupNextOff();
 	g_fwupAckPend = true;
+}
+
+// No stall reporter here to keep quiet, only the ~8 s watchdog
+void fwupBeat(void)
+{
+	NRF_WDT->RR[0] = WDT_RR_RR_Reload;
 }
 
 // Build + send the paired-pucks list. Mirrors deckStatusTask()'s per-bond record so the two management

@@ -16,6 +16,7 @@ TESTS = ROOT / "tests" / "host"
 FIRMWARE = ROOT / "OpenPuck"
 DONGLE = ROOT / "ReversePuckFirmware"
 FLASH_STORE = ROOT / "libraries" / "FlashStore" / "src"
+FW_UPDATE = ROOT / "libraries" / "FwUpdate" / "src"
 
 # Production sources under test, compiled unmodified. host.cpp stands in for
 # everything else they link against.
@@ -47,7 +48,8 @@ TEST_TIMEOUT_S = 30
 
 def compile_all(cxx, flags, build):
     sources = [FIRMWARE / name for name in SOURCES]
-    sources += [DONGLE / "ctrl_bonds.cpp", FLASH_STORE / "flash_store.cpp"]
+    sources += [DONGLE / "ctrl_bonds.cpp", FLASH_STORE / "flash_store.cpp",
+                FW_UPDATE / "fw_update.cpp"]
     sources += sorted(TESTS.glob("*.cpp"))
 
     def compile_one(source):
@@ -55,6 +57,7 @@ def compile_all(cxx, flags, build):
         command = cxx + ["-std=c++17"] + flags + [
             "-I" + str(TESTS / "stubs"), "-I" + str(TESTS),
             "-I" + str(FIRMWARE), "-I" + str(FLASH_STORE),
+            "-I" + str(FW_UPDATE),
             "-c", str(source), "-o", str(obj)]
         result = subprocess.run(command, stdout=subprocess.PIPE,
                                 stderr=subprocess.STDOUT, text=True)

@@ -29,7 +29,7 @@ using namespace Adafruit_LittleFS_Namespace;
 #include "ctrl_link.h"
 #include "deck_input.h"
 #include "webusb_ctrl.h"
-#include "fw_update.h"
+#include <fw_update.h>
 
 // CDC (Deck link) + one HID control interface fit well within the default config buffer; use a modest
 // fixed buffer so enumeration is deterministic.
