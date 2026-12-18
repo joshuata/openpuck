@@ -8,8 +8,6 @@
 
 #define OPK_BOARD_ID 1
 
-#define OPK_APP_BASE 0x26000UL
-
 // The borrowed RX variant does not map the CX-40's active-low P0.08 LED.
 #define OPK_WAKE_LED_GPIO NRF_GPIO_PIN_MAP(0, 8)
 #define OPK_WAKE_LED_ON LOW

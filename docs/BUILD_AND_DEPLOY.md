@@ -321,7 +321,7 @@ In Xbox 360 mode, first return to Steam mode with **back-4 + A** on a PC; the
 Xbox USB layout has no configuration/update interface.
 
 A board already running OpenPuck (status protocol v15+) can be updated entirely from the
-[WebUSB configurator](https://safijari.github.io/openpuck/)'s **Firmware update** tab: drag-and-drop a
+[WebUSB configurator](https://joshuata.github.io/openpuck/)'s **Firmware update** tab: drag-and-drop a
 `.uf2` (or click to browse), or pick a version from the built-in **releases list** — each release offers the
 standard build or, via its checkbox, the `-factory-reset` build (wipes settings + pairing once on first
 boot). Each entry shows the release's GitHub notes under a collapsible **release notes** toggle and, when
@@ -331,12 +331,12 @@ the puck reconnects. Under the hood the panel extracts the app image from the `.
 normal WebUSB connection into spare flash high in the app region (~15 s; the running firmware keeps working);
 the firmware CRC32-verifies what landed and commits a one-page "apply on reboot" record; a final automatic
 reboot copies staged→app from RAM (~5 s dark) and comes back up on the new firmware. See
-`OpenPuck/fw_update.h` for the design.
+`libraries/FwUpdate/src/fw_update.h` for the design.
 
 > **Release downloads / the `firmware` branch:** GitHub's release-asset CDN sends no CORS headers, so the
 > browser cannot fetch release assets directly. The release workflow therefore mirrors every OpenPuck `.uf2`
 > onto the orphan **`firmware`** branch, and the panel downloads from
-> `raw.githubusercontent.com/safijari/openpuck/firmware/<asset>` (which is CORS-clean). If a release is
+> `raw.githubusercontent.com/joshuata/openpuck/firmware/<asset>` (which is CORS-clean). If a release is
 > missing from the mirror, the panel falls back to opening the asset in a new tab for manual drag-and-drop.
 
 > **Release notes and the pre-release flag are owned by GitHub, not the workflow:** the release job uploads

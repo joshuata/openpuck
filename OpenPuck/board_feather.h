@@ -7,6 +7,3 @@
 
 // reported in the WebUSB status blob so the panel picks this board's images
 #define OPK_BOARD_ID 0
-
-// first application page, immediately after S140 6.1.1
-#define OPK_APP_BASE 0x26000UL

@@ -10,10 +10,10 @@
 #include "lizard_map.h"
 #include "build_info.h"
 #include "fault_diag.h"
-#include "fw_update.h"
 #include "usb_tx.h"
 #include "usb_mount.h" // modeSwitchReboot()
 #include "xinput_auth.h"
+#include <fw_update.h>
 #include <Arduino.h>
 #include <string.h>
 
@@ -64,6 +64,11 @@ static void fwupAckPost(uint8_t status)
 	g_fwupAckPend = true;
 }
 
+void fwupBeat(void)
+{
+	faultDiagBeat();
+}
+
 static bool boardCommand(uint8_t op)
 {
 	(void)op;
@@ -106,7 +111,7 @@ static bool boardCommand(uint8_t op)
 //                [v21: p[53] rumble strength as PERCENT/2 (field 22, revived); p[195] rumble style
 //                 (field 39, RUMBLE_STYLE_* in haptics.h)]
 //                [v22: p[196] RF recovery status/journal transport capability marker (0x52)]
-//                [v23: p[197] OPK_BOARD_ID; p[198] OPK_APP_BASE >> 12]
+//                [v23: p[197] OPK_BOARD_ID; p[198] FWUP_APP_BASE >> 12]
 #define WB_PAYLEN 197
 // The blob send is drop-on-full (never blocks loop), so the vendor TX FIFO MUST be able to hold a whole blob
 // -- otherwise tud_vendor_write_available() never reaches the frame size and EVERY frame is dropped (blank
@@ -345,7 +350,7 @@ static void webusbSendBlob()
 	// upstream Steam Machine toggle; older RF builds used that byte for 0x52.
 	p[196] = 0x52;
 	p[197] = OPK_BOARD_ID;
-	p[198] = (uint8_t)(OPK_APP_BASE >> 12);
+	p[198] = (uint8_t)(FWUP_APP_BASE >> 12);
 	// CRITICAL: usb_web.write() SPINS (`while (remain && _connected) yield();`) until the IN FIFO drains or the
 	// panel disconnects. If the panel holds the WebUSB interface open but stops reading its IN endpoint -- a
 	// backgrounded tab, or the host briefly not servicing transferIn under load -- the FIFO never empties and

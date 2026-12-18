@@ -3,7 +3,7 @@
 #include <cstring>
 #include "config.h"
 #include "fault_diag.h"
-#include "fw_update.h"
+#include "host.h"
 #include "radio.h"
 #include "rf_link.h"
 
@@ -56,6 +56,13 @@ bool saveRfStartupLastGoodChannel(uint8_t)
 
 void faultDiagArmIntentionalReset()
 {
+}
+
+unsigned host::loopBeats;
+
+void faultDiagBeat()
+{
+	host::loopBeats++;
 }
 
 uint8_t faultDiagReason()
@@ -140,34 +147,4 @@ uint8_t clockHfSrc()
 uint16_t clockUsPerMs()
 {
 	return 1000;
-}
-
-// ---- firmware update ----
-
-uint8_t fwupBegin(uint32_t, uint32_t)
-{
-	return FWUP_ERR_STATE;
-}
-
-uint8_t fwupChunk(uint32_t, const uint8_t *, uint8_t)
-{
-	return FWUP_ERR_STATE;
-}
-
-uint8_t fwupEnd()
-{
-	return FWUP_ERR_STATE;
-}
-
-void fwupAbort()
-{
-}
-
-uint32_t fwupNextOff()
-{
-	return 0;
-}
-
-void fwupArmFullWipe()
-{
 }
