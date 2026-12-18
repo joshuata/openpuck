@@ -30,9 +30,7 @@
 // which channels carry its replies. On a later boot / uuid-lock we camp straight back on it and sweep its learned
 // channels, catching the controller's next clean reconnect with no ch2 catch and no manual pin.
 //
-// Build (Adafruit nRF52 core, same flags as OpenPuck):
-//   arduino-cli compile -b adafruit:nrf52:feather52840 \
-//     --build-property "build.extra_flags=-DNRF52840_XXAA {build.flags.usb}" puck_sniffer
+// Build: pio run -e sniffer (from the repository root).
 #include <Adafruit_TinyUSB.h>
 #include <Arduino.h>
 #include <Adafruit_LittleFS.h>

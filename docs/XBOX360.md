@@ -1,7 +1,7 @@
 # Xbox 360 mode (experimental)
 
 **Stock-console support is awaiting physical validation, not verified
-compatibility.** The default `adafruit:nrf52:feather52840` build passed with
+compatibility.** The default `feather` build passed with
 Adafruit nRF52 core **1.7.0**. The updated firmware has been flashed and passed
 physical PC USB authentication tests; console acceptance remains unverified
 after a reported failure with the earlier build. Native regressions and the PC
@@ -89,8 +89,8 @@ establish real-time timing on hardware.
 
 All three linker wrappers are required: `tud_vendor_control_xfer_cb` for vendor
 routing, `tud_descriptor_string_cb` for the full security string, and
-`usbd_control_xfer_cb` for actual EP0 received lengths. Use `make build` or the
-complete direct Arduino command in [BUILD_AND_DEPLOY.md](BUILD_AND_DEPLOY.md).
+`usbd_control_xfer_cb` for actual EP0 received lengths. `platformio.ini` sets
+all three; see [BUILD_AND_DEPLOY.md](BUILD_AND_DEPLOY.md).
 
 ## Validation
 
@@ -98,8 +98,8 @@ Non-hardware checks, from the repository root:
 
 ```sh
 python3 tools/test-xinput.py --check-fixtures
-make check
-make build
+mise run check
+mise run build
 ```
 
 The native harness checks production auth, descriptor/string callbacks, input,

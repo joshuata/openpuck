@@ -72,7 +72,7 @@ end up, components facing you). SuperMini silkscreen numbers them by GPIO:
 ```
 
 To use different pins, override `P5_PIN_SCK/MOSI/MISO/CS` at build time, e.g.
-`make build EXTRA_FLAGS="-DP5_PIN_CS=2"`. The values are Feather-variant
+`PLATFORMIO_BUILD_FLAGS="-DP5_PIN_CS=2" mise run build`. The values are Feather-variant
 Arduino pin numbers, as listed in `mode_ps5_auth.cpp`.
 
 **5 V for the adapter.** The adapter is a USB device and needs ~5 V on VBUS.

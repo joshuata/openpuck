@@ -12,79 +12,66 @@ Hardware:
 
 Software:
 
-- `arduino-cli`
-- Adafruit nRF52 Arduino core
-- `adafruit-nrfutil` (Python package, for DFU packaging - see "Build the firmware")
+- [mise](https://mise.jdx.dev), which installs PlatformIO and runs the build tasks
 - Chrome or Edge for the WebUSB app
 
-## 2. Install Arduino CLI
+## 2. Install the tools
 
-If you use [mise](https://mise.jdx.dev), run `mise install` in the repository
-root: [`mise.toml`](../mise.toml) pins `arduino-cli` and `adafruit-nrfutil`
-(skip the `pip install` in §3). Otherwise:
-
-### macOS
+Install [mise](https://mise.jdx.dev/getting-started.html), then from the
+repository root:
 
 ```bash
-brew install arduino-cli
+mise install    # PlatformIO and clang-format, versions pinned in mise.toml
+mise tasks      # lists every build / flash / check task
 ```
 
-### Linux
-
-Use your package manager if it ships a recent `arduino-cli`, or download the release archive from Arduino and place `arduino-cli` on `PATH`.
-
-### Windows
-
-Use [choco](https://chocolatey.org/) and do a `choco install arduino-cli`. If you don't have that then install the official [Arduino CLI zip or MSI](https://arduino.github.io/arduino-cli/1.5/installation/), then ensure `arduino-cli.exe` is on `PATH`.
+Without mise, `pipx install platformio==6.1.19` and call `pio` directly; the
+tasks in [`mise.toml`](../mise.toml) show the commands.
 
 ## 3. Install the board core
 
-Run once on any platform:
-
-```bash
-pip install adafruit-nrfutil         # DFU packaging helper (required by the Adafruit nRF52 build recipe)
-arduino-cli config init
-arduino-cli core update-index
-arduino-cli core install adafruit:nrf52@1.7.0 --additional-urls https://adafruit.github.io/arduino-board-index/package_adafruit_index.json
-```
+Nothing to do: the first build downloads the platform pinned in
+`platformio.ini` (`nordicnrf52`), the Adafruit nRF52 core 1.7.0, its toolchain
+and `adafruit-nrfutil` into `~/.platformio`.
 
 ## 4. Build the firmware
 
 From the repository root:
 
 ```bash
-make build
+mise run build          # same as: pio run -e feather
 ```
 
-That's the whole command — the USB flags the firmware needs are baked in, so you don't pass them yourself:
+Every build setting lives in [`platformio.ini`](../platformio.ini), so nothing
+needs passing on the command line. The USB values the firmware depends on:
 
 - `CFG_TUD_HID=6` — Steam mode exposes four HID interfaces (the Adafruit nRF core defaults to 2); one extra for mouse and one for WebUSB brings the total to 6.
 - `CFG_TUD_TASK_QUEUE_SZ=512` — a deeper TinyUSB device event queue; the default of 16 can deadlock the firmware's loop under heavy USB traffic and trip the watchdog.
 - `CFG_TUD_VENDOR_TX_BUFSIZE=256` — the WebUSB status blob (~118 B) must fit the vendor TX FIFO in one write; the default 64 is too small and the panel (which drops frames rather than block the loop) would send nothing — a blank dashboard.
 
-**Overriding the defaults** (only if you need to) — pass them as `make` variables:
+It also sets three linker wrappers (`tud_vendor_control_xfer_cb`,
+`tud_descriptor_string_cb`, `usbd_control_xfer_cb`), which route vendor control
+requests, preserve the full 178-byte Xbox security string, and validate actual
+EP0 OUT transfer lengths respectively. Compile-time checks guard the USB
+defines; nothing guards the wrappers, so keep all three if you edit the env.
+
+Outputs land in `build/pio/<env>/`: `firmware.hex`, the serial DFU package
+`firmware.zip`, and for UF2-bootloader boards `firmware.uf2`.
+
+| env | Target |
+|---|---|
+| `feather` (default) | Adafruit Feather nRF52840 and the Pro Micro / SuperMini / nice!nano clones |
+| `xiao` | Seeed XIAO nRF52840 / Sense (§4b) |
+| `raytac` | Raytac MDBT50Q-CX-40 (§4a) |
+| `feather_recovery` | one-time factory-reset image (§6) |
+| `reversepuck` | ReversePuck controller dongle |
+| `sniffer` | RF sniffer, see [`puck_sniffer/README.md`](../puck_sniffer/README.md) |
 
 ```bash
-make build CFG_TUD_HID=6 CFG_TUD_TASK_QUEUE_SZ=128   # different interface count / queue depth
-make build EXTRA_FLAGS="-DOPK_LOG=1"                  # add your own defines
-make build BOARD=xiao                                 # another supported board (see boards/)
-make build-all                                        # every board, into build/<board>
-make build FQBN=adafruit:nrf52:somethingelse          # an unsupported nRF52840 board
+mise run build xiao                                   # another env
+mise run build-all                                    # every env
+PLATFORMIO_BUILD_FLAGS="-DOPK_LOG=1" mise run build   # add your own defines
 ```
-
-**Calling `arduino-cli` directly** instead of `make`? Run it from the repository
-root so `--libraries` finds the code shared between sketches, and supply both the USB
-defines and all three linker wrappers. Compile-time checks guard the USB defines; they do not
-replace the required linker flags:
-
-```bash
-arduino-cli compile --libraries libraries -b adafruit:nrf52:feather52840 --build-property "build.extra_flags=-DNRF52840_XXAA {build.flags.usb} -DCFG_TUD_HID=6 -DCFG_TUD_TASK_QUEUE_SZ=512 -DCFG_TUD_VENDOR_TX_BUFSIZE=256" --build-property "compiler.c.elf.extra_flags=-Wl,--wrap=tud_vendor_control_xfer_cb -Wl,--wrap=tud_descriptor_string_cb -Wl,--wrap=usbd_control_xfer_cb" OpenPuck
-```
-
-The wrappers route vendor control requests, preserve the full 178-byte Xbox
-security string, and validate actual EP0 OUT transfer lengths respectively.
-`make build` includes all three through `OPENPUCK_LINK_FLAGS`; do not drop any
-when overriding that variable.
 
 ### Xbox 360 build and validation status
 
@@ -97,10 +84,10 @@ donor controller or added hardware.
 From the repository root, the non-hardware checks are:
 
 ```bash
-make test
+mise run test
 python3 tools/test-xinput.py --check-fixtures
-make check
-make build
+mise run check
+mise run build
 ```
 
 Native tests require Python 3, C11/C++17 compilers, and OpenSSL for independent
@@ -122,8 +109,8 @@ requirements, not just include a license notice. See
 Retail listings may shorten MDBT50Q-CX-40 to `MDBT50Q-CX`. This target is only
 for the nRF52840 model with 1 MB flash and 256 KB RAM, not the CX-33.
 
-The build borrows Adafruit's `adafruit:nrf52:mdbt50qrx` profile for its
-nRF52840, S140, and linker settings; it does not modify that installed profile.
+The build borrows PlatformIO's `raytac_mdbt50q_rx` board (Adafruit's
+`mdbt50qrx` profile) for its nRF52840, S140, and linker settings.
 CX-40 GPIO differences remain in OpenPuck.
 
 #### Prerequisites
@@ -151,9 +138,8 @@ then provision its SoftDevice before installing OpenPuck for the first time:
 ```bash
 # Hold the dongle button while inserting it; release when the LED fades.
 SDK=/path/to/nRF5_SDK
-make provision-raytac-softdevice \
-  SOFTDEVICE_HEX="$SDK/components/softdevice/s140/hex/\
-s140_nrf52_6.1.1_softdevice.hex"
+mise run raytac:provision-softdevice \
+  "$SDK/components/softdevice/s140/hex/s140_nrf52_6.1.1_softdevice.hex"
 
 # Unplug the dongle and re-enter Open DFU before installing the application.
 ```
@@ -165,21 +151,21 @@ Provisioning is separate from routine builds and updates.
 ```bash
 # Build and create a Nordic Secure DFU application package.
 ./gen_version.sh   # recommended: embeds version (when tagged) + git hash provenance
-make build BOARD=raytac
-make package-raytac
+mise run build raytac
+mise run raytac:package
 
 # Enter physical Open DFU mode, then flash the package.
-make flash-raytac
+mise run raytac:flash
 
 # For later updates, this runs all three commands above.
-make deploy-raytac
+mise run raytac:deploy
 ```
 
-The Adafruit compile recipe also emits `build/raytac/OpenPuck.ino.zip` in its
-older DFU v0.5 format; ignore that automatic output. `make package-raytac`
-creates `OpenPuck-mdbt50q-cx-40.zip`, the Secure DFU package used by the
-factory Open DFU bootloader. These targets do not replace that bootloader or
-use `arduino-cli upload`.
+The build also emits `build/pio/raytac/firmware.zip` in Adafruit's older
+DFU v0.5 format; ignore it. `mise run raytac:package` creates
+`build/pio/raytac/OpenPuck-mdbt50q-cx-40.zip`, the Secure DFU package used by
+the factory Open DFU bootloader. These targets do not replace that bootloader,
+and `mise run flash` / `pio run -t upload` refuse or fail on this board.
 
 The relevant flash layout is:
 
@@ -202,13 +188,13 @@ The XIAO keeps its factory Adafruit UF2 bootloader, so drag-and-drop, the
 panel's UF2 DFU button and the WebUSB updater all work. That bootloader ships
 with S140 7.3.0 instead of 6.1.1, which moves the application start from
 `0x26000` to `0x27000`. The build therefore uses the Feather profile with
-[`boards/nrf52840_s140_v7.ld`](../boards/nrf52840_s140_v7.ld); see
-[`boards/xiao.mk`](../boards/xiao.mk) and
+[`boards/nrf52840_s140_v7.ld`](../boards/nrf52840_s140_v7.ld); see the
+`xiao` env in [`platformio.ini`](../platformio.ini) and
 [`OpenPuck/board_xiao.h`](../OpenPuck/board_xiao.h).
 
 ```bash
-make build BOARD=xiao                         # -> build/xiao/OpenPuck.ino.uf2
-make flash BOARD=xiao /dev/cu.usbmodem1101    # or drag the .uf2 onto XIAO-SENSE / XIAO-BOOT
+mise run build xiao                              # -> build/pio/xiao/firmware.uf2
+mise run flash -e xiao /dev/cu.usbmodem1101      # or drag the .uf2 onto XIAO-SENSE / XIAO-BOOT
 ```
 
 Double-tap the RST pad to enter the bootloader. **Only flash XIAO images onto
@@ -230,16 +216,18 @@ onboard QSPI flash and P0.17 is the charger status line.
 
 ## 5. Upload the firmware
 
-The quickest path is `make`. The serial port is a **required argument** (find it with `arduino-cli board list`):
+The quickest path is the mise tasks. The serial port is a **required argument** (find it with `pio device list`):
 
 ```bash
-make flash /dev/cu.usbmodem1101    # upload the most recent build to that port
-make deploy /dev/cu.usbmodem1101   # build + flash in one step (same build overrides as `make build`)
+mise run flash /dev/cu.usbmodem1101          # upload the most recent build to that port
+mise run deploy /dev/cu.usbmodem1101         # build + flash in one step
+mise run flash -e xiao /dev/cu.usbmodem1101  # another env
 ```
 
 Use the port for your OS: macOS `/dev/cu.usbmodem*`, Linux `/dev/ttyACM0`, Windows `COM5`.
+Without mise: `pio run -e feather -t upload --upload-port COM5`.
 
-> **DFU note:** in puck (Steam/Lizard) mode the firmware drops the CDC serial port to free a USB endpoint, so `arduino-cli` can't auto-reset the board into its bootloader. If the upload can't connect, put the board in DFU mode first by **double-tapping RST**, then `make flash <bootloader-port>` (re-check `arduino-cli board list` — the port can change in DFU mode). The drag-and-drop UF2 path in §5b also works.
+> **DFU note:** in puck (Steam/Lizard) mode the firmware drops the CDC serial port to free a USB endpoint, so the uploader can't auto-reset the board into its bootloader. If the upload can't connect, put the board in DFU mode first by **double-tapping RST**, then `mise run flash <bootloader-port>` (re-check `pio device list` — the port can change in DFU mode). The drag-and-drop UF2 path in §5b also works.
 
 Xbox 360 mode also has no CDC serial port, and deliberately omits WebUSB and wake
 HID. For configuration or WebUSB updates, connect to a PC and hold all four back
@@ -247,68 +235,12 @@ buttons (**L4 + R4 + L5 + R5**) plus **A** to return to Steam mode. Afterward,
 **back-4 + X** returns to Xbox by default (X can be reassigned; A is fixed).
 Physical DFU remains the recovery path if no paired controller is available.
 
-### Manual upload (without `make`)
-
-Find the board port with `arduino-cli board list`, then:
-
-### macOS / Linux
-
-```bash
-arduino-cli upload \
-  -b adafruit:nrf52:feather52840 \
-  -p /dev/ttyACM0 \
-  OpenPuck
-```
-
-Replace `/dev/ttyACM0` with the actual port. On macOS it is usually `/dev/cu.usbmodem*`.
-
-### Windows
-
-Find the COM port:
-
-```powershell
-arduino-cli board list
-```
-
-Upload:
-
-```powershell
-arduino-cli upload `
-  -b adafruit:nrf52:feather52840 `
-  -p COM5 `
-  OpenPuck
-```
-
-Replace `COM5` with the actual board port.
-
-## 5b. Upload via DFU (nRF52840 UF2 bootloader)
+## 5b. Upload via UF2 drag-and-drop
 
 If the board has the **Adafruit nRF52 UF2 bootloader** (common on Pro Micro nRF52840 boards), you can upload by dragging the compiled `.uf2` file onto the board's mass-storage volume:
 
 1. **Double-tap the RST button**. The board mounts as a **UF2BOOT** / **NRF52BOOT** drive.
-2. Locate the compiled `.uf2` file:
-
-   ```bash
-   # After a successful `arduino-cli compile`, find the .uf2 in the build directory:
-   ls /tmp/arduino/cores/adafruit_nrf52_adafruit52840/*.uf2
-   # or, on Windows, look in %TEMP%\arduino\...
-   ```
-
-3. **Copy the `.uf2` file** onto the UF2BOOT drive. The board auto-ejects and reboots with the new firmware.
-
-Alternatively, use the **adafruit-nrfutil DFU** Python tool with the board in DFU mode (bootloader LED pulsing):
-
-```bash
-# Enter DFU mode (double-tap RST). On Linux/macOS:
-adafruit-nrfutil --verbose dfu serial --package OpenPuck/OpenPuck.ino.adafruit_nrf52_feather52840.zip -p /dev/ttyACM0 -b 115200
-
-# On Windows (PowerShell):
-adafruit-nrfutil --verbose dfu serial --package OpenPuck/OpenPuck.ino.adafruit_nrf52_feather52840.zip -p COM5 -b 115200
-```
-
-Replace the port (`/dev/ttyACM0` / `COM5`) with the actual board port.
-
-> **Note:** The `.zip` package is generated automatically by `arduino-cli compile` when the Adafruit nRF52 core is used. If it is missing, ensure `adafruit-nrfutil` is installed and recompile.
+2. Copy `build/pio/<env>/firmware.uf2` (e.g. `build/pio/feather/firmware.uf2`) onto the drive. The board auto-ejects and reboots with the new firmware.
 
 ### Flashing from the WebUSB panel (no tools, no drag-and-drop)
 
@@ -353,10 +285,10 @@ Re-flashing firmware does **not** erase the board's internal LittleFS. The paire
 
   ```bash
   ./gen_version.sh   # recommended: embeds version (when tagged) + git hash provenance
-  make build-recovery
+  mise run build feather_recovery
   ```
 
-  (`make build-recovery` is just `make build` plus `-DOPK_FACTORY_RESET=1`; the usual USB flags are still baked in.)
+  (`feather_recovery` is the `feather` env plus `-DOPK_FACTORY_RESET=1`; the usual USB flags are still baked in.)
 
   It is **not** a wipe-every-boot image: after the one-time reset it stamps a tag file with the build's git hash, so subsequent boots skip the wipe and persist normally. Flashing this same image again won't re-wipe (the tag matches); flashing a **different** build (different git hash) re-triggers the one-time reset. For an on-demand wipe at any time, use the WebUSB button or serial `ERASE-ALL` below. Re-pair the controller after a reset.
 - **WebUSB panel (a mode exposing WebUSB):** open the panel (§8), and in the maintenance card click **⚠ Factory erase**. Confirm the two warning dialogs and type `ERASE` when prompted. The board reformats its filesystem and reboots to factory defaults. From Xbox 360 mode, first return to Steam with **back-4 + A**.

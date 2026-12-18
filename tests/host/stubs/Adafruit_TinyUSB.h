@@ -7,7 +7,7 @@
 #define CFG_TUD_MEM_ALIGN __attribute__((aligned(4)))
 #define CFG_TUSB_DEBUG 0
 
-// Must match the Makefile's CFG_TUD_HID: modes size their slot pools from it.
+// Must match platformio.ini's CFG_TUD_HID: modes size their slot pools from it.
 #define CFG_TUD_HID 6
 #define CFG_TUD_VENDOR_TX_BUFSIZE 256
 

@@ -1,7 +1,7 @@
 #pragma once
 
-// One header per board; the Makefile's BOARD= selects it through the
-// OPK_BOARD_* define in boards/<board>.mk. Each header must define
+// One header per board; each platformio.ini env selects it through an
+// OPK_BOARD_* define in its build_flags. Each header must define
 // OPK_HAS_ADAFRUIT_DFU, and may override pin defaults.
 #if defined(OPK_BOARD_MDBT50Q_CX_40)
 #include "board_raytac.h"

@@ -12,11 +12,8 @@
 //   ctrl_usb                -- the USB 28DE:1302 face + steamless pairing command channel
 //   webusb_ctrl / fw_update -- the browser-panel vendor channel: list/remove paired pucks, DFU, flash new fw
 //
-// Build (the vendor TX FIFO must hold the 0xAC bond list whole -- see webusb_ctrl.cpp):
-//   arduino-cli compile -b adafruit:nrf52:feather52840 \
-//     --build-property "build.extra_flags=-DNRF52840_XXAA {build.flags.usb} -DCFG_TUD_VENDOR_TX_BUFSIZE=256" \
-//     ReversePuckFirmware
-// or: make reversepuck   (top-level Makefile target, bakes the flag in)
+// Build: mise run build reversepuck. The env sets the vendor TX FIFO size the 0xAC bond
+// list needs -- see webusb_ctrl.cpp.
 #include <Adafruit_TinyUSB.h>
 #include <Adafruit_LittleFS.h>
 #include <InternalFileSystem.h>

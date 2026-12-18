@@ -15,7 +15,7 @@ Adafruit_USBD_WebUSB usb_web;
 static_assert(
 	CFG_TUD_VENDOR_TX_BUFSIZE >= 5 + NBOND * 26,
 	"CFG_TUD_VENDOR_TX_BUFSIZE too small for the 0xAC bond list -- build "
-	"the dongle with -DCFG_TUD_VENDOR_TX_BUFSIZE=256 (see Makefile).");
+	"the dongle with -DCFG_TUD_VENDOR_TX_BUFSIZE=256 (see platformio.ini).");
 
 // ---- deferred replies (both sent from webusbCtrlPoll, gated on FIFO room so usb_web.write() never spins) ----
 // usb_web.write() SPINS until the IN FIFO drains or the panel disconnects; a panel that holds the interface

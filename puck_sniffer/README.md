@@ -13,10 +13,9 @@ the relevant frames, and export them.
 - Chrome or Edge (WebUSB).
 
 ## 1. Flash the sniffer firmware
+From the repository root:
 ```
-arduino-cli compile -b adafruit:nrf52:feather52840 \
-  --build-property "build.extra_flags=-DNRF52840_XXAA {build.flags.usb}" \
-  --upload -p <PORT> puck_sniffer
+pio run -e sniffer -t upload --upload-port <PORT>
 ```
 (Same manual-DFU/double-tap-reset dance as OpenPuck if the port won't auto-reset.) It enumerates as
 `28DE:534E "OpenPuck Sniffer"`.

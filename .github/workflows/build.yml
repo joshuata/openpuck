@@ -27,26 +27,20 @@ jobs:
           fetch-depth: 0
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
 
-      - name: Set up Arduino CLI
-        uses: arduino/setup-arduino-cli@v2
-
       - name: Set up Python
         uses: actions/setup-python@v7
         with:
           python-version: '3.x'
 
-      - name: Install adafruit-nrfutil
-        # The Adafruit nRF52 build recipe shells out to adafruit-nrfutil to
-        # package the DFU .zip; it is not bundled with the core on the runner.
-        run: pip install adafruit-nrfutil==0.5.3.post16
+      - name: Cache PlatformIO packages
+        uses: actions/cache@v6
+        with:
+          path: ~/.platformio
+          key: platformio-${{ hashFiles('platformio.ini') }}
 
-      - name: Install Adafruit nRF52 core
-        run: |
-          arduino-cli config init --overwrite
-          arduino-cli config set board_manager.additional_urls https://adafruit.github.io/arduino-board-index/package_adafruit_index.json
-          arduino-cli core update-index
-          # Pinned: the firmware wraps TinyUSB internals that a core update can change.
-          arduino-cli core install adafruit:nrf52@1.7.0
+      - name: Install tools from mise.toml
+        # Platform and core versions are pinned in platformio.ini.
+        uses: jdx/mise-action@v5
 
       - name: Resolve build version
         id: build_version
@@ -87,21 +81,14 @@ jobs:
           OPK_BUILD_VERSION: ${{ steps.build_version.outputs.version }}
         run: ./gen_version.sh
 
-      - name: Compile OpenPuck for every board
-        # Also emits the .uf2 for UF2-bootloader boards (build/openpuck, build/xiao).
-        run: make build-all
-
-      - name: Compile ReversePuckFirmware
-        run: |
-          mkdir -p build/reversepuck build/cache/reversepuck
-          make reversepuck BUILD_PATH=build/cache/reversepuck OUTPUT_DIR=build/reversepuck
-
-      - name: Generate UF2 (ReversePuckFirmware)
-        run: ./gen_uf2.sh build/reversepuck/ReversePuckFirmware.ino.hex build/reversepuck/ReversePuckFirmware.ino.uf2
+      - name: Compile every firmware
+        # Each env writes firmware.{hex,zip} and, for UF2-bootloader boards,
+        # firmware.uf2 into build/pio/<env>.
+        run: mise run build-all
 
       - name: List build outputs
         run: |
-          find build/openpuck build/reversepuck -maxdepth 1 -type f -print | sort
+          find build/pio -maxdepth 2 -type f -name 'firmware.*' -print | sort
 
       - name: Upload OpenPuck UF2 artifact
         uses: actions/upload-artifact@v7
@@ -109,7 +96,7 @@ jobs:
           name: OpenPuck-${{ steps.build_version.outputs.artifact_version }}-standard.uf2
           retention-days: 7
           if-no-files-found: error
-          path: build/openpuck/OpenPuck.ino.uf2
+          path: build/pio/feather/firmware.uf2
 
       - name: Upload OpenPuck HEX artifact
         uses: actions/upload-artifact@v7
@@ -117,7 +104,7 @@ jobs:
           name: OpenPuck-${{ steps.build_version.outputs.artifact_version }}-standard.hex
           retention-days: 7
           if-no-files-found: error
-          path: build/openpuck/OpenPuck.ino.hex
+          path: build/pio/feather/firmware.hex
 
       - name: Upload XIAO nRF52840 UF2 artifact
         uses: actions/upload-artifact@v7
@@ -125,7 +112,7 @@ jobs:
           name: OpenPuck-${{ steps.build_version.outputs.artifact_version }}-xiao-nrf52840.uf2
           retention-days: 7
           if-no-files-found: error
-          path: build/xiao/OpenPuck.ino.uf2
+          path: build/pio/xiao/firmware.uf2
 
       - name: Upload ReversePuckFirmware UF2 artifact
         uses: actions/upload-artifact@v7
@@ -133,7 +120,7 @@ jobs:
           name: ReversePuckFirmware-${{ steps.build_version.outputs.artifact_version }}.uf2
           retention-days: 7
           if-no-files-found: error
-          path: build/reversepuck/ReversePuckFirmware.ino.uf2
+          path: build/pio/reversepuck/firmware.uf2
 
       - name: Upload ReversePuckFirmware HEX artifact
         uses: actions/upload-artifact@v7
@@ -141,4 +128,4 @@ jobs:
           name: ReversePuckFirmware-${{ steps.build_version.outputs.artifact_version }}.hex
           retention-days: 7
           if-no-files-found: error
-          path: build/reversepuck/ReversePuckFirmware.ino.hex
+          path: build/pio/reversepuck/firmware.hex

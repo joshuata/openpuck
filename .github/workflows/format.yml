@@ -16,13 +16,12 @@ jobs:
         uses: actions/checkout@v7
 
       - name: Install clang-format
-        # Pinned to 18 so CI matches the version contributors run locally;
-        # clang-format output differs between major versions.
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y clang-format-18
+        # The version mise.toml pins, so CI matches contributors' local runs.
+        uses: jdx/mise-action@v5
+        with:
+          install_args: pipx:clang-format
 
       - name: Check formatting
         # Fails the job (and blocks the PR) the moment any file differs from
-        # the Linux kernel .clang-format style. Run `make format` to fix.
-        run: make check
+        # the Linux kernel .clang-format style. Run `mise run format` to fix.
+        run: mise run check
