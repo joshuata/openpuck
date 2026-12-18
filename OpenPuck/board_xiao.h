@@ -3,6 +3,8 @@
 // Seeed XIAO nRF52840 / Sense: Adafruit UF2 bootloader with S140 7.3.0.
 #define OPK_HAS_ADAFRUIT_DFU 1
 
+#define OPK_BOARD_ID 2
+
 // Blue channel of the active-low RGB LED; the Feather variant doesn't map it.
 #define OPK_WAKE_LED_GPIO NRF_GPIO_PIN_MAP(0, 6)
 #define OPK_WAKE_LED_ON LOW

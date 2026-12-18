@@ -6,6 +6,8 @@
 // The staged updater rewrites an Adafruit-format bootloader settings page.
 #define OPK_HAS_ADAFRUIT_DFU 0
 
+#define OPK_BOARD_ID 1
+
 // The borrowed RX variant does not map the CX-40's active-low P0.08 LED.
 #define OPK_WAKE_LED_GPIO NRF_GPIO_PIN_MAP(0, 8)
 #define OPK_WAKE_LED_ON LOW

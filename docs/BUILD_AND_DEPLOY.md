@@ -213,9 +213,14 @@ make flash BOARD=xiao /dev/cu.usbmodem1101    # or drag the .uf2 onto XIAO-SENSE
 
 Double-tap the RST pad to enter the bootloader. **Only flash XIAO images onto
 a XIAO**, in either direction: a standard build lands one page off and will
-not boot (double-tap RST and drag the right `.uf2` to recover). The same
-applies to the WebUSB updater's built-in releases list, which offers the
-standard image.
+not boot (double-tap RST and drag the right `.uf2` to recover).
+
+The WebUSB updater handles this itself. Firmware reports its board in the
+status blob (v23), so the releases list offers the
+`OpenPuck-<ver>-xiao-standard.uf2` / `-xiao-factory-reset.uf2` assets on a
+XIAO, and the panel refuses any image whose start address doesn't match the
+connected puck. XIAO builds from before status v23 don't report a board and
+are treated as standard: drag-and-drop one current XIAO `.uf2` first.
 
 Pin assignments (header label → nRF pin):
 
