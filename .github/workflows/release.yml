@@ -108,6 +108,8 @@ jobs:
         run: |
           mise run build feather
           mise run build feather_recovery
+          mise run build xiao
+          mise run build xiao_recovery
           mise run build reversepuck
 
       - name: Collect artifacts
@@ -115,11 +117,16 @@ jobs:
           VERSION: ${{ steps.release_version.outputs.version }}
         run: |
           mkdir -p release_assets
+
+          # The web panel picks assets by these names: Feather-layout builds
+          # carry no board infix, other boards insert "<board>-" before the
+          # flavor (docs/index.html BOARDS).
           for ext in uf2 hex; do
-            cp "build/pio/feather/firmware.${ext}" \
-              "release_assets/OpenPuck-${VERSION}-standard.${ext}"
-            cp "build/pio/feather_recovery/firmware.${ext}" \
-              "release_assets/OpenPuck-${VERSION}-factory-reset.${ext}"
+            for pair in feather:standard feather_recovery:factory-reset \
+              xiao:xiao-standard xiao_recovery:xiao-factory-reset; do
+              cp "build/pio/${pair%%:*}/firmware.${ext}" \
+                "release_assets/OpenPuck-${VERSION}-${pair#*:}.${ext}"
+            done
             cp "build/pio/reversepuck/firmware.${ext}" \
               "release_assets/ReversePuckFirmware-${VERSION}.${ext}"
           done
@@ -152,6 +159,7 @@ jobs:
 
           - \`OpenPuck-*-standard.*\` — puck firmware (standard)
           - \`OpenPuck-*-factory-reset.*\` — puck firmware (factory reset)
+          - \`OpenPuck-*-xiao-*.*\` — the same two builds for the Seeed XIAO nRF52840
           - \`ReversePuckFirmware-*.*\` — reverse-puck firmware (controller emulator)
           - \`.uf2\` files for drag-and-drop flashing (BOOT/UF2 drive)
           - \`.hex\` files for direct flashing workflows"

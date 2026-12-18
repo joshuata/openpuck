@@ -3,8 +3,8 @@
 # Output differs between clang-format majors; CI checks with this one.
 "pipx:clang-format" = "18.1.8"
 
-# Firmware envs (see platformio.ini): feather (default), xiao, raytac,
-# feather_recovery, reversepuck, sniffer. Add defines for one build with
+# Firmware envs (see platformio.ini): feather (default), feather_recovery,
+# xiao, xiao_recovery, raytac, reversepuck, sniffer. Add defines for one build with
 #   PLATFORMIO_BUILD_FLAGS="-DOPK_LOG=1" mise run build
 
 [tasks.build]
@@ -16,7 +16,7 @@ run = 'pio run -e "${usage_env}"'
 
 [tasks.build-all]
 description = "Build every firmware env"
-run = "pio run -e feather -e xiao -e raytac -e feather_recovery -e reversepuck -e sniffer"
+run = "pio run -e feather -e feather_recovery -e xiao -e xiao_recovery -e raytac -e reversepuck -e sniffer"
 
 [tasks.flash]
 description = "Upload the last build of an env over serial DFU"

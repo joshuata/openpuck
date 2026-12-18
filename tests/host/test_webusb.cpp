@@ -14,7 +14,7 @@ enum {
 	GET_LIZARD = 0x17,
 };
 
-static const size_t STATUS_FRAME = 2 + 195;
+static const size_t STATUS_FRAME = 2 + 197;
 
 static void start()
 {
@@ -164,4 +164,18 @@ TEST(webusb_runtime_only_fields_do_not_write_flash)
 	host::run(1);
 	CHECK_EQ(g_mDiv, 30);
 	CHECK_EQ(InternalFS.files.size(), 1);
+}
+
+// The panel picks release images and checks a UF2's base address from these
+// two bytes; the host build is the default (Feather) board.
+TEST(webusb_status_reports_board_and_app_base)
+{
+	start();
+	host::panelSend({ GET_STATUS });
+	host::run(2);
+	Bytes status = host::panelRead();
+	CHECK_EQ(status.size(), STATUS_FRAME);
+	CHECK_EQ(status[2], 23);
+	CHECK_EQ(status[197], 0);
+	CHECK_EQ(status[198], 0x26);
 }
