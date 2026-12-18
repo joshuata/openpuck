@@ -496,11 +496,18 @@ function renderHangLog(){
     + hangLog.map(e=>pad(e.time,11)+pad(e.uptime!=null?fmtDur(e.uptime):"-",9)+pad(e.reason,16)+pad(e.stage||"-",10)+pad(e.pc||"-",11)+(e.usbd!=null?e.usbd:"-")).join("\n");
 }
 function fmtDur(s){ s=Math.round(s); return s>=60 ? (Math.floor(s/60)+"m "+(s%60)+"s") : (s+"s"); }
+function uf2BoardNote(image){
+  const b=boardForBase(image.appBase);
+  const s=" — for "+(image.appBase===0x26000 ? "Feather-layout" : b.name)+" boards";
+  if(!dev || image.appBase===puckBoard().base) return s;
+  return s+" ⚠ not this puck ("+puckBoard().name+")";
+}
 function updateUf2UI(){
   const sel=$("#uf2Sel"), flash=$("#uf2Flash");
   if(!sel || !flash) return;
   sel.textContent = selectedUf2
     ? selectedUf2.name+" — app image "+Math.round(selectedUf2.image.length/1024)+" KiB, parsed OK"
+      +uf2BoardNote(selectedUf2.image)
       +(selectedUf2.updatable ? "" : " — ⚠ no panel-update support in this image (flashing it = drag-and-drop only afterwards)")
     : "no file selected";
   flash.disabled = dfuBusy || !selectedUf2;
@@ -1547,7 +1554,10 @@ function applyBlob(p){
   $("#stBuild").innerHTML = buildId
     ? (buildId + (gitDirty ? ' <span class="pill dn">dirty</span>' : ' <span class="pill up">clean</span>'))
     : "—";
-  $("#updInstalled").textContent = buildId || "—"; // mirrored on the Firmware-update tab
+  $("#updInstalled").textContent = (buildId || "—")+" on "+puckBoard().name; // mirrored on the Firmware-update tab
+  // The release list is usually fetched before the first blob says which board this is.
+  if(relCache && puckBoard().name!==relBoardName){ relBoardName=puckBoard().name; renderReleases(); }
+  updateUf2UI();
   updateVersionUI();
   updateFwGate(); // (re)evaluate the firmware-tab gate on every blob — version is at p[0]
   checkUpdateNotice(); // needs BOTH the installed version (this blob) and relCache (fetched on connect)
@@ -2321,7 +2331,25 @@ $("#connectBtn").onclick=connect;
 //   - the boot-time apply orders its writes so an interruption leaves the board app-less (UF2 bootloader
 //     mass-storage recovery), never a crash-looping half image.
 const UF2_MAGIC0=0x0A324655, UF2_MAGIC1=0x9E5D5157, UF2_MAGIC_END=0x0AB16F30, UF2_FAMILY=0xADA52840;
-const APP_BASE=0x26000, FWUP_MAX_IMG=0x60000; // nRF52840 app base; staging cap (fw_update.h FWUP_MAX_IMG)
+const FWUP_MAX_IMG=0x60000; // staging cap (fw_update.h FWUP_MAX_IMG)
+// OPK_BOARD_ID (board_<name>.h) -> app base + release-asset infix. The app base follows the SoftDevice the
+// board's bootloader carries (S140 6.1.1 ends at 0x26000, 7.3.0 at 0x27000): an image linked for the other
+// one jumps into the wrong flash and crash-loops, so the base is checked before anything is staged.
+// asset: infix in OpenPuck-<ver>-<asset><standard|factory-reset>.uf2; null = no release builds for it.
+const BOARDS={
+  0:{name:"Feather nRF52840", base:0x26000, asset:""},
+  1:{name:"Raytac MDBT50Q-CX-40", base:0x26000, asset:null},
+  2:{name:"Seeed XIAO nRF52840", base:0x27000, asset:"xiao-"},
+};
+// Status v23 reports the board (firmware p[197..198] -> JS p[195..196]). Everything older, and the dongle,
+// is a Feather-layout build.
+function puckBoard(){
+  if(isDongle || !lastP || lastP[0]<23 || lastP.length<197) return BOARDS[0];
+  const b=BOARDS[lastP[195]], base=lastP[196]<<12;
+  if(b && b.base===base) return b;
+  return {name:"unknown board #"+lastP[195], base, asset:null};
+}
+const boardForBase=base=>Object.values(BOARDS).find(b=>b.base===base);
 // Extract the contiguous application image from a .uf2 (gaps filled with 0xFF, length padded to a word).
 // Throws on anything that is not an nRF52840 app-region UF2 — the firmware re-checks everything, but a bad
 // file should fail at pick time, not after a reboot.
@@ -2339,10 +2367,11 @@ function uf2ToImage(buf){
     blocks.push({addr,len,off}); lo=Math.min(lo,addr); hi=Math.max(hi,addr+len);
   }
   if(!blocks.length) throw new Error("UF2 contains no flash data");
-  if(lo!==APP_BASE) throw new Error("image base 0x"+lo.toString(16)+" is not the app region (0x26000) — not an OpenPuck app UF2");
+  if(!boardForBase(lo)) throw new Error("image base 0x"+lo.toString(16)+" is not an app region (0x26000 or 0x27000) — not an OpenPuck app UF2");
   if(hi-lo>FWUP_MAX_IMG) throw new Error("image is "+Math.round((hi-lo)/1024)+" KiB — over the 384 KiB staged-update cap; flash it via UF2 DFU + drag-and-drop");
   const img=new Uint8Array((hi-lo+3)&~3).fill(0xFF); // firmware stages whole words
   for(const b of blocks) img.set(new Uint8Array(buf,b.off+32,b.len), b.addr-lo);
+  img.appBase=lo;
   return img;
 }
 // CRC32 (IEEE, reflected, init/xorout 0xFFFFFFFF) — must match crc32Step/crc32Flash in fw_update.cpp
@@ -2548,6 +2577,13 @@ async function runUpdate(title, confirmText, getImage){
   const t0=Date.now(), oldBuild=blobBuildId(lastP);
   try{
     const image=await getImage();
+    const board=puckBoard();
+    if(image.appBase!==board.base){
+      const other=boardForBase(image.appBase);
+      throw new Error("this image is built for "+(other?other.name+" boards":"another board")
+        +" (app at 0x"+image.appBase.toString(16)+"), but this puck is a "+board.name
+        +" (app at 0x"+board.base.toString(16)+")");
+    }
     if(!imagePanelUpdatable(image) &&
        !confirm("⚠ DOWNGRADE WARNING\n\nThis image predates panel updates (releases up to 0.9.6 do). It will "
         +"flash fine, but the puck it leaves behind CANNOT be updated from this panel — getting off it again "
@@ -2626,7 +2662,7 @@ $("#uf2Flash").onclick=()=>{
 // panel fetches it from raw.githubusercontent.com (which is CORS-clean). Fallbacks: the API asset endpoint
 // (in case GitHub ever fixes its CDN), then a plain new-tab download + the local-file card.
 const REL_REPO="safijari/openpuck";
-let relCache=null;
+let relCache=null, relBoardName=null;
 // firmware-mirror manifest: asset name -> {panelUpdate}. Written by the release workflow, which scans each
 // .uf2 for the FWUP_TAG capability string. null = manifest unreachable (then releases just go unbadged; the
 // byte-scan warning at flash time still catches an unsupported image).
@@ -2670,9 +2706,12 @@ async function downloadAsset(asset){
   return uf2ToImage(buf.buffer);
 }
 function relAsset(rel,factory){
-  const suffix=factory ? "factory-reset" : "standard";
+  const infix=puckBoard().asset;
+  if(infix==null) return null;
+  const suffix=infix+(factory ? "factory-reset" : "standard");
+  // the version carries no '-', so the fallback can't match another board's asset
   return rel.assets.find(a=>a.name==="OpenPuck-"+rel.tag_name+"-"+suffix+".uf2")
-      || rel.assets.find(a=>new RegExp("^OpenPuck-.*-"+suffix+"\\.uf2$").test(a.name)) || null;
+      || rel.assets.find(a=>new RegExp("^OpenPuck-[^-]+-"+suffix+"\\.uf2$").test(a.name)) || null;
 }
 function flashRelease(rel,factory){
   const asset=relAsset(rel,factory);
@@ -2752,7 +2791,7 @@ function renderReleases(){
     }
     list.appendChild(item);
   }
-  if(!shown) list.textContent="no releases with OpenPuck .uf2 assets found";
+  if(!shown) list.textContent="no releases with OpenPuck .uf2 assets for "+puckBoard().name+" found";
 }
 async function loadReleases(force){
   if(relCache && !force) return;
@@ -2770,6 +2809,7 @@ async function loadReleases(force){
     if(!r.ok) throw new Error("GitHub API "+r.status);
     try{ relManifest=(mr && mr.ok) ? await mr.json() : null; }catch(e){ relManifest=null; }
     relCache=(await r.json()).filter(x=>!x.draft);
+    relBoardName=puckBoard().name;
     renderReleases();
     checkUpdateNotice(); // the connect-time blob usually lands before this fetch does
   }catch(e){

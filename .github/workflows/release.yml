@@ -116,6 +116,12 @@ jobs:
       - name: Generate UF2 (standard)
         run: ./gen_uf2.sh build/openpuck/OpenPuck.ino.hex build/openpuck/OpenPuck.ino.uf2
 
+      - name: Compile OpenPuck for XIAO nRF52840 (standard + factory reset)
+        # build-recovery reuses BUILD_PATH/OUTPUT_DIR, so the UF2 lands beside each .hex.
+        run: |
+          make build BOARD=xiao
+          make build-recovery BOARD=xiao BUILD_PATH=build/cache/xiao-recovery OUTPUT_DIR=build/xiao-recovery
+
       - name: Compile ReversePuckFirmware
         run: |
           mkdir -p build/reversepuck build/cache/reversepuck
@@ -138,7 +144,10 @@ jobs:
         run: |
           mkdir -p release_assets
 
-          find build/openpuck build/openpuck-recovery \
+          # The web panel picks assets by these names: Feather-layout builds
+          # carry no board infix, other boards insert "<board>-" before the
+          # flavor (docs/index.html BOARDS).
+          find build/openpuck build/openpuck-recovery build/xiao build/xiao-recovery \
             -maxdepth 1 -type f \
             \( -name '*.uf2' -o -name '*.hex' \) \
             -print | while read -r f; do
@@ -146,11 +155,12 @@ jobs:
             # is redundant once we prefix with OpenPuck-<version>-<flavor>.
             ext="${f##*.}"
             dir="$(basename "$(dirname "$f")")"
-            if [ "$dir" = "openpuck-recovery" ]; then
-              flavor="factory-reset"
-            else
-              flavor="standard"
-            fi
+            case "$dir" in
+              openpuck) flavor="standard" ;;
+              openpuck-recovery) flavor="factory-reset" ;;
+              xiao) flavor="xiao-standard" ;;
+              xiao-recovery) flavor="xiao-factory-reset" ;;
+            esac
             cp "$f" "release_assets/OpenPuck-${VERSION}-${flavor}.${ext}"
           done
 
@@ -190,6 +200,7 @@ jobs:
 
           - \`OpenPuck-*-standard.*\` — puck firmware (standard)
           - \`OpenPuck-*-factory-reset.*\` — puck firmware (factory reset)
+          - \`OpenPuck-*-xiao-*.*\` — the same two builds for the Seeed XIAO nRF52840
           - \`ReversePuckFirmware-*.*\` — reverse-puck firmware (controller emulator)
           - \`.uf2\` files for drag-and-drop flashing (BOOT/UF2 drive)
           - \`.hex\` files for direct flashing workflows"
