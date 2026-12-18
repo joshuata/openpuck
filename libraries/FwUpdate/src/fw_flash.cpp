@@ -13,7 +13,14 @@ extern "C" {
 extern uint32_t __etext[];
 extern uint32_t __data_start__[];
 extern uint32_t __data_end__[];
+extern uint32_t __flash_arduino_start[];
 }
+
+uint32_t fwFlashAppStart(void)
+{
+	return (uint32_t)__flash_arduino_start;
+}
+
 uint32_t fwFlashUsedEnd(void)
 {
 	return (uint32_t)__etext +

@@ -15,7 +15,9 @@
 // The bytes of flash at `addr`
 const void *fwFlashAt(uint32_t addr);
 
-// End of the flash the running image occupies. Staging must stay above it.
+// Where the running image was linked to start, and where it ends. Staging must
+// stay above the end.
+uint32_t fwFlashAppStart(void);
 uint32_t fwFlashUsedEnd(void);
 
 // These run from flash, so never use them on the running image. An erase halts

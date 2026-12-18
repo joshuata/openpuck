@@ -23,7 +23,8 @@ static Bytes image(uint32_t size, uint8_t seed = 1)
 	for (uint32_t i = 0; i < size; i++)
 		img[i] = (uint8_t)(i * 7 + i / 256 + seed);
 	put32(img, 0, 0x20040000);
-	put32(img, 4, FWUP_APP_BASE + 0x101);
+	// Inside the application whichever SoftDevice the board has
+	put32(img, 4, 0x27101);
 	return img;
 }
 
@@ -69,7 +70,8 @@ static Bytes boot()
 
 TEST(update_installs_exactly_what_was_sent)
 {
-	for (uint32_t size : { 8u, 4096u, 4100u, 70000u, 0x60000u }) {
+	for (uint32_t size :
+	     { 8u, 4096u, 4100u, 70000u, (uint32_t)FWUP_MAX_IMG }) {
 		const Bytes img = image(size);
 		CHECK_EQ(stage(img), FWUP_OK);
 		CHECK(boot() == img);
@@ -89,7 +91,7 @@ TEST(update_accepts_the_crc_the_web_panel_computes)
 {
 	// From zlib.crc32(), which matches crc32() in docs/index.html
 	const Bytes img = image(4100);
-	CHECK_EQ(fwupBegin(4100, 0xA68C8662), FWUP_OK);
+	CHECK_EQ(fwupBegin(4100, 0x1C85C708), FWUP_OK);
 	sendChunks(img, 0, 4100);
 	CHECK_EQ(fwupEnd(), FWUP_OK);
 }
@@ -98,13 +100,13 @@ TEST(update_record_layout_is_unchanged)
 {
 	// Read at boot by whichever firmware is installed by then
 	CHECK_EQ(stage(image(4100)), FWUP_OK);
-	auto meta = host::stagingFlash.begin() + (0xEC000 - 0x8C000);
+	auto meta = host::stagingFlash.begin() + (0xEC000 - FWUP_STAGE_BASE);
 	Bytes want(20);
 	put32(want, 0, 0x32465055);
 	put32(want, 4, 4100);
-	put32(want, 8, 0xA68C8662);
+	put32(want, 8, 0x1C85C708);
 	put32(want, 12, 0xEA000);
-	put32(want, 16, 0x0B6A17F7);
+	put32(want, 16, 0xD5459434);
 	CHECK(Bytes(meta, meta + 20) == want);
 }
 
@@ -124,10 +126,10 @@ TEST(update_that_is_not_an_application_is_refused)
 		uint32_t sp, reset;
 	} cases[] = {
 		{ 0xFFFFFFFF, 0xFFFFFFFF },
-		{ 0x20040004, 0x26101 },
-		{ 0x20000002, 0x26101 },
-		{ 0x20040000, 0x26100 }, // not Thumb
-		{ 0x20040000, 0x25FFF },
+		{ 0x20040004, FWUP_APP_BASE + 0x101 },
+		{ 0x20000002, FWUP_APP_BASE + 0x101 },
+		{ 0x20040000, FWUP_APP_BASE + 0x100 }, // not Thumb
+		{ 0x20040000, FWUP_APP_BASE - 1 },
 		{ 0x20040000, 0xED001 },
 	};
 	for (const auto &c : cases) {
@@ -142,7 +144,8 @@ TEST(update_that_is_not_an_application_is_refused)
 
 TEST(update_of_a_bad_size_is_refused)
 {
-	for (uint32_t size : { 0u, 4097u, 4098u, 0x60000u + 4, 0xFFFFFFFCu }) {
+	for (uint32_t size :
+	     { 0u, 4097u, 4098u, (uint32_t)FWUP_MAX_IMG + 4, 0xFFFFFFFCu }) {
 		CHECK_EQ(fwupBegin(size, 0), FWUP_ERR_BOUNDS);
 		const uint8_t data[4] = {};
 		CHECK_EQ(fwupChunk(0, data, 4), FWUP_ERR_STATE);
@@ -151,14 +154,20 @@ TEST(update_of_a_bad_size_is_refused)
 
 TEST(update_never_stages_over_the_running_firmware)
 {
-	const Bytes img = image(0x60000);
+	const Bytes img = image(FWUP_MAX_IMG);
 
 	// One erased page must separate the two
 	host::firmwareEnd = FWUP_STAGE_BASE - 4096;
 	CHECK_EQ(begin(img), FWUP_OK);
 	host::firmwareEnd += 4;
 	CHECK_EQ(begin(img), FWUP_ERR_BOUNDS);
-	CHECK_EQ(stage(image(0x60000 - 4096)), FWUP_OK);
+	CHECK_EQ(stage(image(FWUP_MAX_IMG - 4096)), FWUP_OK);
+}
+
+TEST(update_refuses_a_build_linked_elsewhere)
+{
+	host::appStart = FWUP_APP_BASE + 4096;
+	CHECK_EQ(begin(image(1024)), FWUP_ERR_BOUNDS);
 }
 
 TEST(update_chunks_must_arrive_in_order)
@@ -296,7 +305,7 @@ TEST(update_record_pointing_outside_the_staging_flash_is_discarded)
 		{ 4096, 0x85000 },
 		{ 4100, 0xEB000 },
 		{ 4096, 0xEA004 },
-		{ 0x60004, FWUP_STAGE_BASE },
+		{ FWUP_MAX_IMG + 4, FWUP_STAGE_BASE },
 		{ 4098, 0xEA000 },
 		{ 0, 0xEB000 },
 	};

@@ -30,6 +30,13 @@ const void *fwFlashAt(uint32_t addr)
 	return at(addr, 4);
 }
 
+uint32_t host::appStart = FWUP_APP_BASE;
+
+uint32_t fwFlashAppStart()
+{
+	return host::appStart;
+}
+
 uint32_t fwFlashUsedEnd()
 {
 	return host::firmwareEnd;

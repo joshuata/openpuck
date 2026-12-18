@@ -47,14 +47,21 @@ enum {
 	FWUP_ERR_VECTOR = 5,
 };
 
-// nRF52840 flash map (Adafruit UF2 bootloader layout): MBR 0x0-0x1000, SoftDevice to 0x26000, app region
-// 0x26000-0xED000, internal LittleFS 0xED000-0xF4000, bootloader 0xF4000+, its settings page at 0xFF000.
+// nRF52840 flash map (Adafruit UF2 bootloader layout): MBR 0x0-0x1000, SoftDevice to FWUP_APP_BASE, app region
+// FWUP_APP_BASE-0xED000, internal LittleFS 0xED000-0xF4000, bootloader 0xF4000+, its settings page at 0xFF000.
 //
-// The application may occupy [FWUP_APP_BASE, FWUP_APP_BASE + FWUP_MAX_IMG). Staging uses FWUP_STAGE_BASE and
-// up, however large the image. The web panel enforces the same cap.
+// The application starts right after the SoftDevice: 0x26000 for S140 6.1.1, 0x27000 for 7.3.0. A board with
+// 7.3.0 defines FWUP_APP_BASE on the command line, so that this library sees it too. It must match the FLASH
+// origin of the board's linker script, or the install copies to the wrong address; fwupBegin() checks.
+#ifndef FWUP_APP_BASE
 #define FWUP_APP_BASE 0x26000UL
-#define FWUP_MAX_IMG 0x60000UL
-#define FWUP_STAGE_BASE 0x8C000UL
+#endif
+
+// The application may occupy [FWUP_APP_BASE, FWUP_APP_BASE + FWUP_MAX_IMG), which ends where OpenPuck's RF
+// journal starts. Staging uses FWUP_STAGE_BASE and up, however large the image. The web panel in
+// docs/index.html keeps its own copy of these limits.
+#define FWUP_MAX_IMG (0x86000UL - FWUP_APP_BASE)
+#define FWUP_STAGE_BASE ((0xEC000UL - FWUP_MAX_IMG) & ~0xFFFUL)
 
 // Each sketch must define this, to report that loop() is not stuck. Called every 16 KiB while checking an
 // image, including by fwupApplyIfArmed(), before setup() has initialized anything.

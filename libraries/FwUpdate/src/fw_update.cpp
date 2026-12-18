@@ -77,6 +77,9 @@ uint8_t fwupBegin(uint32_t size, uint32_t crc32)
 	fwFlashErasePage(FWUP_META);
 	if (size == 0 || size > FWUP_MAX_IMG || (size & 3))
 		return FWUP_ERR_BOUNDS;
+	// This build installs to FWUP_APP_BASE
+	if (fwFlashAppStart() != FWUP_APP_BASE)
+		return FWUP_ERR_BOUNDS;
 	uint32_t base = (FWUP_META - size) & ~(FWUP_PAGE - 1);
 	// keep a page of slack above the running image so staging can NEVER touch live code/rodata/.data-init
 	if (base < fwFlashUsedEnd() + FWUP_PAGE)

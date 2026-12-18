@@ -65,8 +65,8 @@ extern Bytes backups;
 // Flash from where firmware updates start staging, through the page that arms
 // them. The updater touching any other address fails the test.
 extern Bytes stagingFlash;
-// Where the running firmware ends in flash.
-extern uint32_t firmwareEnd;
+// Where the running firmware starts and ends in flash.
+extern uint32_t appStart, firmwareEnd;
 // Page erases and word writes the updater may still do before PowerCut is
 // thrown instead.
 extern unsigned stagingSteps;
