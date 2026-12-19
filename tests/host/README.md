@@ -3,7 +3,7 @@
 From the repository root:
 
 ```sh
-make test                              # everything, including tests/xinput
+mise run test                          # everything, including tests/xinput
 python3 tools/test-host.py             # just these
 python3 tools/test-host.py dualsense   # tests whose name contains "dualsense"
 python3 tools/test-host.py --asan      # with AddressSanitizer

@@ -1,4 +1,103 @@
 [tools]
-arduino-cli = "1.6.0"
-# The Adafruit nRF52 core's compile recipe shells out to it for the DFU .zip.
-"pipx:adafruit-nrfutil" = "0.5.3.post16"
+"pipx:platformio" = "6.1.19"
+# Output differs between clang-format majors; CI checks with this one.
+"pipx:clang-format" = "18.1.8"
+
+# Firmware envs (see platformio.ini): feather (default), feather_recovery,
+# xiao, xiao_recovery, raytac, reversepuck, sniffer. Add defines for one build with
+#   PLATFORMIO_BUILD_FLAGS="-DOPK_LOG=1" mise run build
+
+[tasks.build]
+description = "Build one firmware env into build/pio/<env>"
+usage = 'arg "[env]" default="feather" help="platformio.ini env"'
+# Does not run gen_version.sh: CI writes git_version.h once with the release
+# version, and regenerating it mid-workflow would strip that from later builds.
+run = 'pio run -e "${usage_env}"'
+
+[tasks.build-all]
+description = "Build every firmware env"
+run = "pio run -e feather -e feather_recovery -e xiao -e xiao_recovery -e raytac -e reversepuck -e sniffer"
+
+[tasks.flash]
+description = "Upload the last build of an env over serial DFU"
+usage = '''
+arg "<port>" help="serial port, e.g. /dev/cu.usbmodem1101 (pio device list)"
+flag "-e --env <env>" default="feather" help="platformio.ini env"
+'''
+# No port auto-detect: uploading to a guessed port can write to the wrong
+# device. Raytac ships Nordic's Open DFU bootloader, not Adafruit's serial DFU.
+run = '''
+[ "$usage_env" != raytac ] || { echo "raytac flashes with: mise run raytac:flash" >&2; exit 1; }
+pio run -e "$usage_env" -t nobuild -t upload --upload-port "$usage_port"
+'''
+
+[tasks.deploy]
+description = "Build an env, then upload it over serial DFU"
+usage = '''
+arg "<port>" help="serial port, e.g. /dev/cu.usbmodem1101 (pio device list)"
+flag "-e --env <env>" default="feather" help="platformio.ini env"
+'''
+run = '''
+[ "$usage_env" != raytac ] || { echo "raytac flashes with: mise run raytac:deploy" >&2; exit 1; }
+pio run -e "$usage_env" -t upload --upload-port "$usage_port"
+'''
+
+# --- Raytac MDBT50Q-CX-40 (Nordic Open DFU; needs nRF Util on PATH) ----------
+
+[tasks."raytac:package"]
+description = "Package the Raytac build as a Nordic Secure DFU zip"
+env = { OUT = "build/pio/raytac" }
+run = '''
+test -f "$OUT/firmware.hex" || { echo "run 'mise run build raytac' first" >&2; exit 1; }
+rm -f "$OUT/OpenPuck-mdbt50q-cx-40.zip"
+nrfutil nrf5sdk-tools pkg generate --hw-version 52 --sd-req 0xB6 \
+	--application-version 1 --application "$OUT/firmware.hex" \
+	"$OUT/OpenPuck-mdbt50q-cx-40.zip"
+'''
+
+[tasks."raytac:flash"]
+description = "Program the Raytac package; device must be in Open DFU mode"
+env = { ZIP = "build/pio/raytac/OpenPuck-mdbt50q-cx-40.zip" }
+run = '''
+test -f "$ZIP" || { echo "run 'mise run raytac:package' first" >&2; exit 1; }
+nrfutil device program --firmware "$ZIP" --traits nordicDfu
+'''
+
+[tasks."raytac:deploy"]
+description = "Build, package and program the Raytac app (SoftDevice untouched)"
+run = [
+	"mise run build raytac",
+	"mise run raytac:package",
+	"mise run raytac:flash",
+]
+
+[tasks."raytac:provision-softdevice"]
+description = "One-time S140 6.1.1 install; re-enter Open DFU before flashing the app"
+usage = 'arg "<softdevice_hex>" help="Nordic s140_nrf52_6.1.1_softdevice.hex"'
+run = '''
+test -f "$usage_softdevice_hex" || { echo "not found: $usage_softdevice_hex" >&2; exit 1; }
+mkdir -p build/pio/raytac
+rm -f build/pio/raytac/s140-6.1.1.zip
+nrfutil nrf5sdk-tools pkg generate --hw-version 52 \
+	--sd-req 0xAE,0xB6 --sd-id 0xB6 --softdevice "$usage_softdevice_hex" \
+	build/pio/raytac/s140-6.1.1.zip
+nrfutil device program --firmware build/pio/raytac/s140-6.1.1.zip --traits nordicDfu
+'''
+
+# --- checks --------------------------------------------------------------------
+
+[tasks.format]
+description = "Reformat all C/C++ sources in kernel style"
+run = "tools/format-files.sh | xargs clang-format -i"
+
+[tasks.format-check]
+description = "Fail if any C/C++ source is not formatted"
+run = "tools/format-files.sh | xargs clang-format --dry-run --Werror"
+
+[tasks.check]
+description = "Everything the format CI job gates on"
+depends = ["format-check"]
+
+[tasks.test]
+description = "Run the firmware logic natively (no SDK or hardware)"
+run = ["python3 tools/test-host.py", "python3 tools/test-xinput.py"]

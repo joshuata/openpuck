@@ -3,7 +3,7 @@
 # Linux kernel clang-format style (https://github.com/torvalds/linux, .clang-format).
 # The upstream file's ~680-line ForEachMacros list is omitted: those entries only
 # affect formatting of the kernel's own iterator macros, none of which exist here,
-# so they have no effect on this codebase. Pin: clang-format 18 (see Makefile/CI).
+# so they have no effect on this codebase. Pin: clang-format 18 (see mise.toml/CI).
 #
 # Docs: https://clang.llvm.org/docs/ClangFormatStyleOptions.html
 #

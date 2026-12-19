@@ -60,8 +60,7 @@ and the reverse for haptics/config:
 
 ## Module layout (`OpenPuck/`)
 
-The Arduino build compiles every `.cpp`/`.h` in the sketch folder; the build command is unchanged (it still
-just points at the `OpenPuck` directory). Modules are layered low → high:
+The build compiles every `.cpp`/`.h` under `OpenPuck/` (the PlatformIO envs' source directory). Modules are layered low → high:
 
 | File | Responsibility |
 |---|---|

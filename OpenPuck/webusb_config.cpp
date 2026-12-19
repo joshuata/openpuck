@@ -20,7 +20,7 @@
 Adafruit_USBD_WebUSB usb_web;
 
 // Vendor-type control requests and the vendor interface's class requests both land on one global TinyUSB
-// callback, which the Adafruit core defines for WebUSB. Linker wrapping (-Wl,--wrap, set in the Makefile)
+// callback, which the Adafruit core defines for WebUSB. Linker wrapping (-Wl,--wrap, set in platformio.ini)
 // gives MODE_XBOX_OG first refusal on the XID requests without copying that router; whatever it declines, and
 // every other mode, must still reach __real_ -- that answers WebUSB's 0x22, whose connected flag gates
 // the panel sends.
@@ -115,11 +115,12 @@ static bool boardCommand(uint8_t op)
 #define WB_PAYLEN 197
 // The blob send is drop-on-full (never blocks loop), so the vendor TX FIFO MUST be able to hold a whole blob
 // -- otherwise tud_vendor_write_available() never reaches the frame size and EVERY frame is dropped (blank
-// panel / stale mappings). The Makefile sets -DCFG_TUD_VENDOR_TX_BUFSIZE=256; guard it here so a build without
+// panel / stale mappings). platformio.ini sets -DCFG_TUD_VENDOR_TX_BUFSIZE=256; guard it here so a build without
 // that flag (or a future blob that outgrows the FIFO) fails loudly instead of shipping a dead panel.
-static_assert(CFG_TUD_VENDOR_TX_BUFSIZE >= 2 + WB_PAYLEN,
-	      "CFG_TUD_VENDOR_TX_BUFSIZE too small to hold a WebUSB blob in one "
-	      "write -- build via `make build` (sets 256), or raise the flag.");
+static_assert(
+	CFG_TUD_VENDOR_TX_BUFSIZE >= 2 + WB_PAYLEN,
+	"CFG_TUD_VENDOR_TX_BUFSIZE too small to hold a WebUSB blob in one "
+	"write -- build via `mise run build` (sets 256), or raise the flag.");
 static void webusbSendBlob()
 {
 	if (!usb_web.connected())

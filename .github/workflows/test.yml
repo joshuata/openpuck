@@ -17,9 +17,15 @@ jobs:
       - name: Check out repository
         uses: actions/checkout@v7
 
+      - name: Set up mise
+        # Tests need only the system compilers and Python, not mise's tools.
+        uses: jdx/mise-action@v5
+        with:
+          install: false
+
       - name: Run native firmware tests
         # Both compilers: their warnings and undefined-behavior checks differ,
         # and contributors on macOS build with clang.
         run: |
-          make test
-          CC=clang CXX=clang++ make test
+          mise run test
+          CC=clang CXX=clang++ mise run test

@@ -130,8 +130,8 @@ panel detects the controller and shows a reduced UI:
   on-device, applied on an automatic reboot), or use **UF2 DFU** / **Serial DFU** in the top bar to reboot
   into the bootloader for drag-and-drop / `adafruit-nrfutil` flashing.
 
-Build a flashable dongle image with `make reversepuck` (from the repo root); flash a connected dongle with
-`make reversepuck-deploy <port>` (double-tap reset for the bootloader first — see `docs/BUILD_AND_DEPLOY.md`).
+Build a flashable dongle image with `mise run build reversepuck` (from the repo root); flash a connected dongle
+with `mise run deploy -e reversepuck <port>` (double-tap reset for the bootloader first — see `docs/BUILD_AND_DEPLOY.md`).
 
 ## Notes / known iteration points
 

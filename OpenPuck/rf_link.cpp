@@ -282,7 +282,7 @@ static uintptr_t rfChannelJournalFlashUsedEnd()
 }
 
 // This NOBITS section reserves the fixed journal window in the linker address
-// map without emitting bytes into HEX/UF2. The Makefile pins this section to
+// map without emitting bytes into HEX/UF2. platformio.ini pins this section to
 // RF_CHANNEL_JOURNAL_BASE; if linked application data grows into the window,
 // GNU ld rejects the overlap before a firmware artifact can be produced. The
 // exported symbol is referenced by rfChannelJournalBase(), so --gc-sections

@@ -1,7 +1,7 @@
 #!/bin/sh
 # gen_version.sh -- write OpenPuck/git_version.h with the release/build identity shown in WebUSB.
 # Keep both semver + hash so local untagged builds still expose provenance.
-# Run this BEFORE `arduino-cli compile`. The generated header is git-ignored, so generating it never itself
+# Run this BEFORE building. The generated header is git-ignored, so generating it never itself
 # marks the tree dirty.
 set -e
 cd "$(dirname "$0")"

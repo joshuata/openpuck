@@ -84,59 +84,33 @@ jobs:
           fi
           echo "version=$VERSION" >> "$GITHUB_OUTPUT"
 
-      - name: Set up Arduino CLI
-        uses: arduino/setup-arduino-cli@v2
-
       - name: Set up Python
         uses: actions/setup-python@v7
         with:
           python-version: '3.x'
 
-      - name: Install adafruit-nrfutil
-        run: pip install adafruit-nrfutil==0.5.3.post16
+      - name: Cache PlatformIO packages
+        uses: actions/cache@v6
+        with:
+          path: ~/.platformio
+          key: platformio-${{ hashFiles('platformio.ini') }}
 
-      - name: Install Adafruit nRF52 core
-        run: |
-          arduino-cli config init --overwrite
-          arduino-cli config set board_manager.additional_urls https://adafruit.github.io/arduino-board-index/package_adafruit_index.json
-          arduino-cli core update-index
-          # Pinned: the firmware wraps TinyUSB internals that a core update can change.
-          arduino-cli core install adafruit:nrf52@1.7.0
+      - name: Install tools from mise.toml
+        # Platform and core versions are pinned in platformio.ini.
+        uses: jdx/mise-action@v5
 
       - name: Generate version header
         env:
           OPK_BUILD_VERSION: ${{ steps.release_version.outputs.version }}
         run: ./gen_version.sh
 
-      - name: Compile OpenPuck
+      - name: Compile release firmware
         run: |
-          mkdir -p build/openpuck build/cache/openpuck
-          make build BUILD_PATH=build/cache/openpuck OUTPUT_DIR=build/openpuck
-
-      - name: Generate UF2 (standard)
-        run: ./gen_uf2.sh build/openpuck/OpenPuck.ino.hex build/openpuck/OpenPuck.ino.uf2
-
-      - name: Compile OpenPuck for XIAO nRF52840 (standard + factory reset)
-        # build-recovery reuses BUILD_PATH/OUTPUT_DIR, so the UF2 lands beside each .hex.
-        run: |
-          make build BOARD=xiao
-          make build-recovery BOARD=xiao BUILD_PATH=build/cache/xiao-recovery OUTPUT_DIR=build/xiao-recovery
-
-      - name: Compile ReversePuckFirmware
-        run: |
-          mkdir -p build/reversepuck build/cache/reversepuck
-          make reversepuck BUILD_PATH=build/cache/reversepuck OUTPUT_DIR=build/reversepuck
-
-      - name: Generate UF2 (ReversePuckFirmware)
-        run: ./gen_uf2.sh build/reversepuck/ReversePuckFirmware.ino.hex build/reversepuck/ReversePuckFirmware.ino.uf2
-
-      - name: Compile recovery build
-        run: |
-          mkdir -p build/openpuck-recovery build/cache/openpuck-recovery
-          make build-recovery BUILD_PATH=build/cache/openpuck-recovery OUTPUT_DIR=build/openpuck-recovery
-
-      - name: Generate UF2 (recovery)
-        run: ./gen_uf2.sh build/openpuck-recovery/OpenPuck.ino.hex build/openpuck-recovery/OpenPuck.ino.uf2
+          mise run build feather
+          mise run build feather_recovery
+          mise run build xiao
+          mise run build xiao_recovery
+          mise run build reversepuck
 
       - name: Collect artifacts
         env:
@@ -147,29 +121,14 @@ jobs:
           # The web panel picks assets by these names: Feather-layout builds
           # carry no board infix, other boards insert "<board>-" before the
           # flavor (docs/index.html BOARDS).
-          find build/openpuck build/openpuck-recovery build/xiao build/xiao-recovery \
-            -maxdepth 1 -type f \
-            \( -name '*.uf2' -o -name '*.hex' \) \
-            -print | while read -r f; do
-            # Keep only the extension; the arduino base name (OpenPuck.ino.*)
-            # is redundant once we prefix with OpenPuck-<version>-<flavor>.
-            ext="${f##*.}"
-            dir="$(basename "$(dirname "$f")")"
-            case "$dir" in
-              openpuck) flavor="standard" ;;
-              openpuck-recovery) flavor="factory-reset" ;;
-              xiao) flavor="xiao-standard" ;;
-              xiao-recovery) flavor="xiao-factory-reset" ;;
-            esac
-            cp "$f" "release_assets/OpenPuck-${VERSION}-${flavor}.${ext}"
-          done
-
-          find build/reversepuck \
-            -maxdepth 1 -type f \
-            \( -name '*.uf2' -o -name '*.hex' \) \
-            -print | while read -r f; do
-            ext="${f##*.}"
-            cp "$f" "release_assets/ReversePuckFirmware-${VERSION}.${ext}"
+          for ext in uf2 hex; do
+            for pair in feather:standard feather_recovery:factory-reset \
+              xiao:xiao-standard xiao_recovery:xiao-factory-reset; do
+              cp "build/pio/${pair%%:*}/firmware.${ext}" \
+                "release_assets/OpenPuck-${VERSION}-${pair#*:}.${ext}"
+            done
+            cp "build/pio/reversepuck/firmware.${ext}" \
+              "release_assets/ReversePuckFirmware-${VERSION}.${ext}"
           done
           test -n "$(find release_assets -maxdepth 1 -type f -print -quit)"
           ls -la release_assets
